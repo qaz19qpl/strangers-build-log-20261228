@@ -19,8 +19,17 @@ def main() -> int:
     out_dir = "/output"
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, "entry.txt")
-    with open(out_path, "w", encoding="utf-8", newline="") as handle:
+    # Write atomically via a temp file in the same directory, then verify
+    # the round-tripped text matches ENTRY exactly before reporting success.
+    tmp_path = out_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="") as handle:
         handle.write(ENTRY)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp_path, out_path)
+    with open(out_path, encoding="utf-8", newline="") as handle:
+        if handle.read() != ENTRY:
+            raise RuntimeError(f"written entry does not match ENTRY: {out_path}")
     return 0
 
 
